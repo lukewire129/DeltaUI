@@ -1,66 +1,47 @@
-# Nuri Agent Eval Harness
+# Nuri Agent Eval
 
-This harness measures how reliably AI coding agents build correct Nuri applications on the first attempt, with and without the Nuri agent skill (`skills/nuri/`). The results drive skill and documentation fixes and serve as public evidence for the agent-native positioning.
+Automated evaluation of how reliably coding agents build Nuri applications from single prompts, with and without the Nuri skill. No manual scoring: the judges are the compiler and the OS process manager, and stronger judges plug in as they ship.
 
-## Why
+## Run
 
-Nuri is pure C# with no XAML, so agents can verify their own output with the compiler. This harness turns that advantage into a repeatable measurement: a failure is a skill gap, not an agent gap.
+```powershell
+pwsh eval/run-eval.ps1 -Agent claude                 # full set, skill installed
+pwsh eval/run-eval.ps1 -Agent opencode -NoSkill      # control condition
+pwsh eval/run-eval.ps1 -Ids 1,2 -NuriVersion 0.4.0   # subset, newer packages
+pwsh eval/run-eval.ps1 -SkipAgent -Ids 1,5 -RunSeconds 3   # plumbing self-test on untouched templates
+```
 
-## Setup
+Requirements: `dotnet` SDK, the selected agent CLI on PATH (`claude`, `opencode`, or `codex`), and a desktop session for the run gate (WPF/Avalonia exes launch real windows; the runner closes them after `-RunSeconds`). Missing `Nuri.Templates` are packed from source and installed automatically.
 
-For each run:
+## Pipeline
 
-1. Create a fresh temp directory.
-2. Install the templates: `dotnet new install Nuri.Templates` (or pack locally: `dotnet pack src/Nuri.Template -c Release -o artifacts/packages`).
-3. Choose the condition: skill installed (`.claude/skills/nuri` or agent equivalent) or not installed.
-4. Give the agent one prompt from the set below as a single message. No follow-up hints, no corrections.
-5. Record the outcome, then reset the directory for the next run.
+For each prompt in `prompts.json`:
 
-Pin and record: agent product and model, Nuri package version, skill condition, date.
+1. **Scaffold** a fresh app with `dotnet new nuri.wpf` / `nuri.avalonia` (pinned via `--nuriVersion`).
+2. **Skill condition**: unless `-NoSkill`, copy `skills/nuri/` into the workspace (`.claude/skills/nuri` and `.agents/skills/nuri`) so the agent auto-discovers it.
+3. **Agent**: one headless invocation with a constant preamble plus the prompt. No hints, no corrections. Timeout: `-AgentTimeoutMinutes`.
+4. **Build gate**: `dotnet build -c Release` exit code.
+5. **Run gate**: the produced `EvalApp.exe` must stay alive for `-RunSeconds` (catches startup crashes, unhandled UI-thread exceptions).
+6. **Record**: append to `results.csv` (`date,agent,skill,promptId,template,agentExit,build,run,notes`) and keep the full workspace (agent log, build log, generated source) for inspection.
 
-## Prompt Set
+## Judge Roadmap
 
-| # | Prompt | Primary checks |
+| Judge | Status | Automates |
 |---|---|---|
-| 1 | Build a counter app with increment, decrement, and reset buttons (WPF). | build, run, basic hooks |
-| 2 | Build a todo app: add, edit inline, remove, filter all/active/done, with a live count (WPF). | keyed list identity, controlled input |
-| 3 | Build a settings page with text, checkbox, radio group, and toggle; validate and show errors; Save/Reset (WPF). | form state, validation pattern |
-| 4 | Build a command palette: search input filters a keyed command list, Enter runs the selection (WPF). | keyboard events, filtering |
-| 5 | Build a master-detail view: selectable list on the left, detail pane on the right, selection survives reorder (Avalonia). | selection state, Grid layout |
-| 6 | Build a 3-tab app with a router; each tab keeps its own state when switching (WPF). | navigation, route-local state |
-| 7 | Build a page that loads a list asynchronously with a loading indicator and an error state (WPF). | useEffect, cancellation/cleanup |
-| 8 | Build a modal dialog over a main view; Escape closes; state resets on reopen (WPF). | mount/unmount, effect cleanup |
-| 9 | Build a small dashboard with two animated cards (opacity or margin transitions) that interrupt cleanly on click (WPF). | transitions, interruption |
-| 10 | Build a file-explorer-style tree with expand/collapse, rename, and delete (WPF). | recursive keyed components, lifecycle cleanup |
+| Compiler (build gate) | shipped | syntax, API misuse, package drift |
+| Process liveness (run gate) | shipped | startup crashes, threading violations |
+| Diagnostics dump | Phase 2A | `DuplicateKey`, `Unsupported*`, `FullRebuild` spam, patch counts, without a human opening DevTools |
+| Headless snapshot | Phase 2C | visual verification and CI visual regression |
+| MCP interaction | Phase 2B | behavior gates (click, type, assert UI state) driven by the agent or the runner |
 
-## Scoring
-
-Score each run per prompt:
-
-| Metric | Pass condition |
-|---|---|
-| Build | `dotnet build -c Release` exits 0 with no agent retry loops beyond self-correction from compiler errors |
-| Run | app launches and the window shows the expected content |
-| Behavior | all interactions in the prompt work manually |
-| Identity | reorder/filter/edit do not reset or leak row state (prompts 2, 5, 10) |
-| Diagnostics | no `DuplicateKey`, `UnsupportedProperty`, `UnsupportedEvent`, or per-interaction `FullRebuild` entries |
-| Conventions | hooks unconditional and ordered, `.Key(...)` on dynamic children, no renderer types inside components |
-
-Report: first-attempt pass rate per prompt and overall, skill vs no-skill, per agent/model. Patch count from diagnostics is recorded when relevant.
+Until the diagnostics judge ships, `prompts.json` carries a `manualChecks` note per prompt for occasional human spot-checks of behavior and identity preservation.
 
 ## Feedback Loop
 
-For each failure:
+Every failed run is a classification, not a shrug:
 
-1. Classify: skill gap, documentation gap, library gap, or agent limitation.
-2. Skill/documentation gap: fix `skills/nuri/SKILL.md`, its `references/*.md`, or `docs/guides/*` (plus `docs/ko/*` mirrors for durable references).
-3. Library gap: file it against the samples roadmap in `samples/README.md`.
-4. Re-run the failed prompt to confirm the fix.
+1. **Skill/documentation gap** - fix `skills/nuri/SKILL.md`, `skills/nuri/references/*`, or `docs/guides/*` (with `docs/ko/*` mirrors), then re-run the failed prompt.
+2. **Library gap** - route to the samples roadmap in `samples/README.md`.
+3. **Agent limitation** - record agent/model in `results.csv`; compare across agents.
 
-## Results Log
-
-Record results as rows in `eval/results.csv` (create on first run):
-
-```csv
-date,agent,model,package-version,skill,prompt,build,run,behavior,identity,diagnostics,conventions,notes
-```
+Run the suite after releases and after skill changes; the diff between skill and no-skill conditions is the published evidence for the agent-native positioning.

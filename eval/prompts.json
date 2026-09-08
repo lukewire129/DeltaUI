@@ -1,0 +1,62 @@
+[
+  {
+    "id": 1,
+    "template": "nuri.wpf",
+    "prompt": "Build a counter app with increment, decrement, and reset buttons.",
+    "manualChecks": "buttons update the label; reset works"
+  },
+  {
+    "id": 2,
+    "template": "nuri.wpf",
+    "prompt": "Build a todo app: add, edit inline, remove, filter all/active/done, with a live remaining count.",
+    "manualChecks": "filtering and editing must not reset other row state (keyed identity)"
+  },
+  {
+    "id": 3,
+    "template": "nuri.wpf",
+    "prompt": "Build a settings page with a text field, checkbox, radio group, and toggle. Validate inputs, show inline errors, and provide Save and Reset.",
+    "manualChecks": "validation blocks save; reset restores defaults"
+  },
+  {
+    "id": 4,
+    "template": "nuri.wpf",
+    "prompt": "Build a command palette: a search input filters a list of commands, arrow keys move the selection, Enter runs the selected command.",
+    "manualChecks": "keyboard navigation works; filtering is live"
+  },
+  {
+    "id": 5,
+    "template": "nuri.avalonia",
+    "prompt": "Build a master-detail view: a selectable list on the left and a detail pane on the right. Selecting a row updates the pane.",
+    "manualChecks": "selection survives list updates; pane shows the selected item"
+  },
+  {
+    "id": 6,
+    "template": "nuri.wpf",
+    "prompt": "Build an app with three tabs using router navigation. Each tab keeps its own state when switching away and back.",
+    "manualChecks": "per-tab state preserved across navigation"
+  },
+  {
+    "id": 7,
+    "template": "nuri.wpf",
+    "prompt": "Build a page that loads a list of items asynchronously with a loading indicator and an error state. Simulate the load with Task.Delay.",
+    "manualChecks": "loading -> content transition; no unobserved task exceptions"
+  },
+  {
+    "id": 8,
+    "template": "nuri.wpf",
+    "prompt": "Build a main view with a modal dialog. Escape closes the dialog and its state resets when reopened.",
+    "manualChecks": "modal overlay; cleanup on close"
+  },
+  {
+    "id": 9,
+    "template": "nuri.wpf",
+    "prompt": "Build a dashboard with two cards that animate opacity or margin on click. Interrupting an animation mid-flight must not corrupt the final value.",
+    "manualChecks": "transitions run and interrupt cleanly"
+  },
+  {
+    "id": 10,
+    "template": "nuri.wpf",
+    "prompt": "Build a file-explorer-style tree with expand/collapse, rename, and delete for nodes.",
+    "manualChecks": "recursive keyed components; rename/delete keep sibling state intact"
+  }
+]
