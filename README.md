@@ -1,5 +1,7 @@
 # Nuri
 
+[![CI](https://github.com/lukewire129/Nuri/actions/workflows/ci.yml/badge.svg)](https://github.com/lukewire129/Nuri/actions/workflows/ci.yml)
+
 **Nuri.WPF** [![NuGet](https://img.shields.io/nuget/v/Nuri.WPF.svg)](https://www.nuget.org/packages/Nuri.WPF/) 
 [![NuGet Downloads](https://img.shields.io/nuget/dt/Nuri.WPF.svg)](https://www.nuget.org/packages/Nuri.WPF/)
 
@@ -154,6 +156,41 @@ The detailed guides keep the README focused while documenting the runtime contra
 - [Hook Reference](docs/guides/HOOKS.md): state, reducer, refs, memoization, effects, stores, services, navigation, and render-scope guidance.
 - [Nuri AI Skill](skills/nuri/SKILL.md): concise AI authoring rules that point back to the full guides.
 
+## Create a New App
+
+Install the Nuri templates once (published with the `Nuri.Templates` package):
+
+```powershell
+dotnet new install Nuri.Templates
+```
+
+Then scaffold an application or a single component:
+
+```powershell
+dotnet new nuri.wpf -n MyApp        # WPF application
+dotnet new nuri.avalonia -n MyApp   # Avalonia application
+dotnet new nuri-component -n Todo   # component item inside an existing project
+```
+
+## Build with an AI Agent
+
+Nuri UI is pure C# with no XAML, which makes it a natural target for coding agents. The repository ships an agent skill (`skills/nuri/`) covering renderer selection, component structure, hook rules, keyed reconciliation, design conventions, and runtime self-diagnosis.
+
+Install it into Claude Code through the bundled plugin marketplace:
+
+```
+/plugin marketplace add lukewire129/Nuri
+/plugin install nuri@nuri
+```
+
+For any agent that supports the SKILL.md standard (Claude Code, Codex, Cursor, and compatible tools):
+
+```powershell
+npx skills add lukewire129/Nuri --skill nuri
+```
+
+Alternatively, copy the `skills/nuri/` folder into your agent's skills directory (`.claude/skills/`, `.codex/skills/`, and similar).
+
 ## Routing
 
 Use `useNavigation` when a component owns local navigation state:
@@ -297,8 +334,11 @@ dotnet run --project "tests\Nuri.RendererTests\Nuri.RendererTests.csproj" -c Rel
 dotnet run --project "tests\Nuri.DuxelRendererTests\Nuri.DuxelRendererTests.csproj" -c Release
 dotnet run --project "tests\Nuri.DevToolsTests\Nuri.DevToolsTests.csproj" -c Release
 dotnet run --project "tests\Nuri.DuxelDiagnosticsTests\Nuri.DuxelDiagnosticsTests.csproj" -c Release
+dotnet run --project "tests\Nuri.AvaloniaDiagnosticsTests\Nuri.AvaloniaDiagnosticsTests.csproj" -c Release
 dotnet run --project "tests\Nuri.FormatterTests\Nuri.FormatterTests.csproj" -c Release
 ```
+
+Pushes to `main` and pull requests run the same build and test set through the [CI workflow](.github/workflows/ci.yml).
 
 Performance sanity checks:
 

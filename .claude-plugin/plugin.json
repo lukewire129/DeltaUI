@@ -1,0 +1,22 @@
+{
+  "name": "nuri",
+  "description": "Nuri C# MVU desktop UI skill: build XAML-free WPF and Avalonia applications with React-style components and hooks.",
+  "version": "0.4.0",
+  "author": {
+    "name": "lukewire129",
+    "url": "https://github.com/lukewire129/Nuri"
+  },
+  "homepage": "https://github.com/lukewire129/Nuri",
+  "repository": "https://github.com/lukewire129/Nuri",
+  "license": "MIT",
+  "keywords": [
+    "nuri",
+    "csharp",
+    "wpf",
+    "avalonia",
+    "mvu",
+    "ui",
+    "desktop",
+    "hooks"
+  ]
+}

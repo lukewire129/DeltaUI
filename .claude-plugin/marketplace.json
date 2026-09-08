@@ -1,0 +1,15 @@
+{
+  "name": "nuri",
+  "owner": {
+    "name": "lukewire129",
+    "url": "https://github.com/lukewire129/Nuri"
+  },
+  "plugins": [
+    {
+      "name": "nuri",
+      "source": "./",
+      "description": "Build C# desktop UI apps with Nuri: React-style MVU components, hooks, and keyed reconciliation rendered to native WPF and Avalonia controls.",
+      "version": "0.4.0"
+    }
+  ]
+}
