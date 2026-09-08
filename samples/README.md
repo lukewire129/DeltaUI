@@ -12,7 +12,7 @@ Build samples from large user-visible scenarios down into small Core refinements
 Do not start by adding hooks speculatively.
 Add Core features only after a sample makes the need obvious and repeatable.
 
-Duxel is the next UI backend development priority. Keep existing Avalonia samples as regression baselines, and direct new cross-renderer sample slices to WPF and Duxel first.
+The flagship renderer paths are WPF through `Nuri.WPF` and Avalonia through `Nuri.Avalonia`. Direct new cross-renderer sample slices to WPF and Avalonia first. Duxel samples remain renderer-testing baselines; the Duxel roadmap priority is deferred pending an explicit decision.
 
 ## Current Samples
 
@@ -58,12 +58,15 @@ Explorer Tree, Virtual Explorer Tree, Animated Dashboard, and Editor Stress are 
 
 Current priorities:
 
+- continue property, layout, theme, navigation, diagnostics, and lifecycle parity through existing WPF and Avalonia samples
+
+Deferred pending the Duxel roadmap decision:
+
 - materialize Duxel neutral events beyond click, text change, and check change
 - close demonstrated Duxel gaps in `FontFamily`, `FontWeight`, `Grid.RowSpan`, and transform properties
 - extend Duxel animation parity beyond opacity to color, margin, and transforms
 - add actionable Duxel `UnsupportedEvent` diagnostics; unsupported animations currently use deduplicated `UnsupportedProperty` entries
 - add Duxel multi-window and root-lifecycle coverage when the host supports it
-- continue property, layout, theme, navigation, diagnostics, and lifecycle parity through existing samples
 
 ## Promotion Rule For Core Features
 

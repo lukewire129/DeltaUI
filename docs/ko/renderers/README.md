@@ -22,8 +22,8 @@ Visual Studio와 VS Code preview extension은 WPF project에 동일한 Nuri WPF 
 
 | Renderer | 역할 |
 |---|---|
-| WPF | Retained-control 기준 adapter입니다. WPF control 생성, property/event mapping, native patching, Dispatcher integration, animation materialization 및 WPF window hosting을 소유합니다. |
-| Avalonia | 기존 retained-control adapter이자 regression baseline입니다. 지원하는 동작을 보존하되 Avalonia type으로 Core 계약을 구성하면 안 됩니다. `Nuri.Avalonia.WindowExtensions`는 transparency, client-area title bar, chrome hints, decorations, resizing, taskbar visibility, window state 및 size limit을 위한 fluent helper를 제공합니다. |
-| Duxel | 우선 개발하는 immediate-mode adapter입니다. 각 frame에 최신 commit된 virtual tree를 projection하며 Windows project가 native window, input, frame loop, theme 및 modeless-window integration을 소유합니다. |
+| WPF | Windows용 플래그십 retained-control adapter입니다. WPF control 생성, property/event mapping, native patching, Dispatcher integration, animation materialization 및 WPF window hosting을 소유합니다. |
+| Avalonia | 크로스 플랫폼 애플리케이션용 플래그십 retained-control adapter입니다. 지원하는 동작을 보존하되 Avalonia type으로 Core 계약을 구성하면 안 됩니다. `Nuri.Avalonia.WindowExtensions`는 transparency, client-area title bar, chrome hints, decorations, resizing, taskbar visibility, window state 및 size limit을 위한 fluent helper를 제공합니다. |
+| Duxel | renderer 테스트와 실험을 위한 immediate-mode adapter입니다. 각 frame에 최신 commit된 virtual tree를 projection하며 Windows project이 native window, input, frame loop, theme 및 modeless-window integration을 소유합니다. 로드맵 우선순위는 명시적 결정이 있을 때까지 보류됩니다. |
 
 상세한 현재 구현, 알려진 gap, 측정값 및 renderer별 동작은 [Runtime Architecture](../architecture/RUNTIME_ARCHITECTURE.md)에서 관리합니다. 한 renderer의 지속적인 materialization 계약을 그 문서에서 명확하게 검토하기 어려워질 때만 renderer별 문서를 추가합니다.

@@ -22,8 +22,8 @@ Nuri's WPF preview host is used by both the Visual Studio and VS Code preview ex
 
 | Renderer | Role |
 |---|---|
-| WPF | Retained-control reference adapter. Owns WPF control creation, property/event mapping, native patching, Dispatcher integration, animation materialization, and WPF window hosting. |
-| Avalonia | Existing retained-control adapter and regression baseline. Preserve its supported behavior, but do not use Avalonia types to shape Core contracts. `Nuri.Avalonia.WindowExtensions` provides fluent helpers for transparency, client-area title bars, chrome hints, decorations, resizing, taskbar visibility, window state, and size limits. |
-| Duxel | Priority immediate-mode adapter. Projects the latest committed virtual tree each frame; its Windows project owns native window, input, frame-loop, theme, and modeless-window integration. |
+| WPF | Flagship retained-control adapter for Windows. Owns WPF control creation, property/event mapping, native patching, Dispatcher integration, animation materialization, and WPF window hosting. |
+| Avalonia | Flagship retained-control adapter for cross-platform applications. Preserve its supported behavior, but do not use Avalonia types to shape Core contracts. `Nuri.Avalonia.WindowExtensions` provides fluent helpers for transparency, client-area title bars, chrome hints, decorations, resizing, taskbar visibility, window state, and size limits. |
+| Duxel | Immediate-mode adapter for renderer testing and experimentation. Projects the latest committed virtual tree each frame; its Windows project owns native window, input, frame-loop, theme, and modeless-window integration. Its roadmap priority is deferred pending an explicit decision. |
 
 The detailed current implementation, known gaps, measurements, and renderer-specific behavior are maintained in [Runtime Architecture](../architecture/RUNTIME_ARCHITECTURE.md). Add separate renderer documents only when a renderer's durable materialization contract can no longer be reviewed clearly there.

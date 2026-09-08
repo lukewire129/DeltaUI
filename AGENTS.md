@@ -20,8 +20,9 @@ This file defines how to work safely in Nuri. It is not an implementation invent
 
 - `Nuri` must stay platform-neutral.
 - Do not add WPF, Avalonia, Duxel, Uno, OpenSilver, MAUI, or other UI framework types to `Nuri`.
-- `Nuri.WPF` is the WPF renderer adapter and retains compatibility overloads where needed.
-- `Nuri.Duxel` is the next UI backend development priority. Keep its immediate-mode materialization and Duxel package types outside Core.
+- `Nuri.WPF` and `Nuri.Avalonia` are the flagship published renderer adapters. `Nuri.WPF` retains compatibility overloads where needed.
+- `Nuri.Avalonia` is the retained-control Avalonia adapter. The Avalonia host owns application lifecycle; Nuri content attaches to an existing window through `NuriApplication.Attach`.
+- `Nuri.Duxel` remains available for renderer testing and experimentation. Its future roadmap priority is deferred pending an explicit decision. Keep its immediate-mode materialization and Duxel package types outside Core.
 - Component `Render()` methods should produce virtual UI descriptions, not native WPF controls.
 - Native WPF controls should be created only by the WPF renderer/registry path.
 - Preserve existing user-facing DSL compatibility unless the user explicitly approves a breaking change.
@@ -41,6 +42,11 @@ This file defines how to work safely in Nuri. It is not an implementation invent
   - WPF property mapping
   - WPF event delegate materialization
   - WPF animation materialization
+- Keep Avalonia materialization in `src/Nuri.Avalonia`:
+  - Avalonia control creation and property mapping
+  - Avalonia event materialization
+  - Avalonia animation materialization
+  - host-window attach integration
 - Keep Duxel materialization in `src/Nuri.Duxel`:
   - Duxel application/frame integration
   - immediate-mode virtual-entry projection

@@ -5,7 +5,7 @@ This is an optional operational recovery note, not an architecture source of tru
 ## Current Direction
 
 - Keep Core platform-neutral and materialize native behavior only in renderer projects.
-- Prioritize WPF/Duxel semantic parity while retaining Avalonia as a regression baseline.
+- Prioritize WPF/Avalonia semantic parity as the flagship renderer paths; Duxel remains a renderer-testing baseline with its roadmap priority deferred pending an explicit decision.
 - Preserve dirty-subtree rendering, keyed reconciliation, deterministic lifecycle cleanup, and patch-count invariants.
 - Drive new event, animation, property, diagnostics, and host behavior from concrete samples.
 
