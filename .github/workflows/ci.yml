@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      perf:
+        description: Run performance sanity harnesses
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Build solution
+        run: dotnet build Nuri.sln -c Release
+
+      - name: Core tests
+        run: dotnet run --project tests/Nuri.Tests/Nuri.Tests.csproj -c Release --no-build
+
+      - name: Renderer tests
+        run: dotnet run --project tests/Nuri.RendererTests/Nuri.RendererTests.csproj -c Release --no-build
+
+      - name: Duxel renderer tests
+        run: dotnet run --project tests/Nuri.DuxelRendererTests/Nuri.DuxelRendererTests.csproj -c Release --no-build
+
+      - name: DevTools tests
+        run: dotnet run --project tests/Nuri.DevToolsTests/Nuri.DevToolsTests.csproj -c Release --no-build
+
+      - name: Duxel diagnostics tests
+        run: dotnet run --project tests/Nuri.DuxelDiagnosticsTests/Nuri.DuxelDiagnosticsTests.csproj -c Release --no-build
+
+      - name: Avalonia diagnostics tests
+        run: dotnet run --project tests/Nuri.AvaloniaDiagnosticsTests/Nuri.AvaloniaDiagnosticsTests.csproj -c Release --no-build
+
+      - name: Formatter tests
+        run: dotnet run --project tests/Nuri.FormatterTests/Nuri.FormatterTests.csproj -c Release --no-build
+
+  perf:
+    if: github.event_name == 'workflow_dispatch' && inputs.perf
+    runs-on: windows-latest
+    needs: build-and-test
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Core performance
+        run: dotnet run --project perf/Nuri.Performance/Nuri.Performance.csproj -c Release -- --label ci
+
+      - name: WPF performance
+        run: dotnet run --project perf/Nuri.WPFPerformance/Nuri.WpfPerformance.csproj -c Release -- --label ci
+
+      - name: Duxel performance
+        run: dotnet run --project perf/Nuri.DuxelPerformance/Nuri.DuxelPerformance.csproj -c Release -- --label ci
