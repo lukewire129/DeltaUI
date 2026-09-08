@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Lukewire",
+  "description": "Nuri Avalonia MVU application",
+  "classifications": [
+    "Avalonia",
+    "Nuri"
+  ],
+  "identity": "Nuri.Avalonia.App",
+  "name": "Nuri Avalonia App",
+  "shortName": "nuri.avalonia",
+  "sourceName": "Template.Avalonia",
+  "preferNameDirectory": true,
+  "defaultName": "NuriAvaloniaApp",
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  },
+  "symbols": {
+    "nuriVersion": {
+      "type": "parameter",
+      "datatype": "text",
+      "description": "Nuri.Avalonia package version",
+      "defaultValue": "0.4.0",
+      "replaces": "NURI_VERSION"
+    }
+  }
+}

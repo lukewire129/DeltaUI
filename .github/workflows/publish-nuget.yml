@@ -6,7 +6,7 @@ on:
       version:
         description: Package version to publish
         required: true
-        default: 0.3.0
+        default: 0.4.0
 
 permissions:
   contents: read
@@ -43,6 +43,9 @@ jobs:
       - name: Pack Nuri.Avalonia
         run: dotnet pack src/Nuri.Avalonia/Nuri.Avalonia.csproj -c Release --no-restore -m:1 -p:Version=${{ inputs.version }} -o artifacts/packages
 
+      - name: Pack Nuri.Templates
+        run: dotnet pack src/Nuri.Template/Nuri.Template.csproj -c Release -m:1 -p:Version=${{ inputs.version }} -o artifacts/packages
+
 #      - name: Pack Nuri.Duxel.Windows
 #        run: dotnet pack src/Nuri.Duxel/Nuri.Duxel.Windows/Nuri.Duxel.Windows.csproj -c Release --no-restore -m:1 -p:NuriToolsReleaseVersion=${{ inputs.version }} -o artifacts/packages
 
@@ -69,6 +72,9 @@ jobs:
 
       - name: Publish Nuri.Avalonia
         run: dotnet nuget push artifacts/packages/Nuri.Avalonia.${{ inputs.version }}.nupkg --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+
+      - name: Publish Nuri.Templates
+        run: dotnet nuget push artifacts/packages/Nuri.Templates.${{ inputs.version }}.nupkg --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
 #      - name: Publish Nuri.Duxel.Windows
 #        run: dotnet nuget push artifacts/packages/Nuri.Duxel.Windows.${{ inputs.version }}.nupkg --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate

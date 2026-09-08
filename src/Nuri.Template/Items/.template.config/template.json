@@ -1,14 +1,14 @@
 {
   "$schema": "http://json.schemastore.org/template",
   "author": "Lukewire",
-  "classifications": [ "WPF", "Code" ],
+  "classifications": [ "Nuri", "Code" ],
   "identity": "Nuri.Component",
-  "name": "Delta Component",
-  "description": "Creates a Delta component",
-  "shortName": "delta-Component",
+  "name": "Nuri Component",
+  "description": "Creates a Nuri MVU component",
+  "shortName": "nuri-component",
   "sourceName": "ComponentClass",
   "preferNameDirectory": true,
-  "defaultName": "Delta",
+  "defaultName": "My",
   "tags": {
     "language": "C#",
     "type": "item"

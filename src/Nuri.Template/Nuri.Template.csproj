@@ -1,29 +1,33 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net6.0-windows</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
+    <TargetFramework>netstandard2.0</TargetFramework>
   </PropertyGroup>
 
   <PropertyGroup>
     <PackageType>Template</PackageType>
-    <PackageVersion>0.4.0</PackageVersion>
-    <PackageId>Nuri.Template</PackageId>
-    <Title>Nuri Template</Title>
-    <Description>Nuri Template</Description>
-    <PackageTags>dotnet-new;templates;lukewire;WPF;Delta;KOREA</PackageTags>
-    <PackageProjectUrl>https://github.com/lukewire129/Delta</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/lukewire129/Delta</RepositoryUrl>
+    <Version>0.4.0</Version>
+    <PackageId>Nuri.Templates</PackageId>
+    <Title>Nuri Templates</Title>
+    <Description>dotnet new templates for Nuri MVU applications: nuri.wpf, nuri.avalonia, and the nuri-component item template.</Description>
+    <Authors>lukewire129</Authors>
+    <PackageTags>dotnet-new;templates;nuri;wpf;avalonia;mvu;ui;hooks</PackageTags>
+    <PackageProjectUrl>https://github.com/lukewire129/Nuri</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/lukewire129/Nuri</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Copyright>Copyright (c) 2026 lukewire129.</Copyright>
     <IncludeContentInPack>true</IncludeContentInPack>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <ContentTargetFolders>content</ContentTargetFolders>
     <NoDefaultExcludes>true</NoDefaultExcludes>
     <NoPackageAnalysis>true</NoPackageAnalysis>
   </PropertyGroup>
+
   <ItemGroup>
-    <Content Include="Items\**\*" Exclude="templates\**\bin\**;templates\**\obj\**" />
-    <Content Include="Template.Project\**\*" Exclude="templates\**\bin\**;templates\**\obj\**" />
+    <Content Include="Items\**\*" Exclude="Items\**\bin\**;Items\**\obj\**" />
+    <Content Include="Template.Project\**\*" Exclude="Template.Project\**\bin\**;Template.Project\**\obj\**" />
+    <Content Include="Template.Avalonia\**\*" Exclude="Template.Avalonia\**\bin\**;Template.Avalonia\**\obj\**" />
     <Compile Remove="**\*" />
   </ItemGroup>
 </Project>
