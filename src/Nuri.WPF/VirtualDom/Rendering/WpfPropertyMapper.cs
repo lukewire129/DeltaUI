@@ -1,5 +1,6 @@
 using System;
 using Nuri.Constants;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -152,6 +153,10 @@ namespace Nuri.WPF
                     return TrySetAutoFocus(element, value);
                 case PropertyKeys.BringIntoView:
                     return TrySetBringIntoView(element, value);
+                case "RowDefinitions":
+                    return TrySetRowDefinitions(element, value);
+                case "ColumnDefinitions":
+                    return TrySetColumnDefinitions(element, value);
                 default:
                     return false;
             }
@@ -286,6 +291,10 @@ namespace Nuri.WPF
                     return true;
                 case PropertyKeys.BringIntoView:
                     return true;
+                case "RowDefinitions":
+                    return TryClearRowDefinitions(element);
+                case "ColumnDefinitions":
+                    return TryClearColumnDefinitions(element);
                 default:
                     return false;
             }
@@ -797,6 +806,50 @@ namespace Nuri.WPF
                 return false;
 
             panel.JustifyContent = Nuri.UI.Values.ContentDistribution.Start;
+            return true;
+        }
+
+        private static bool TrySetRowDefinitions(FrameworkElement element, object? value)
+        {
+            if (element is not System.Windows.Controls.Grid grid || value is not List<LengthValue> rows)
+                return false;
+
+            grid.RowDefinitions.Clear();
+            foreach (var rd in rows)
+            {
+                grid.RowDefinitions.Add(new RowDefinition { Height = WpfValueMapper.ToWpfGridLength(rd) });
+            }
+            return true;
+        }
+
+        private static bool TryClearRowDefinitions(FrameworkElement element)
+        {
+            if (element is not System.Windows.Controls.Grid grid)
+                return false;
+
+            grid.RowDefinitions.Clear();
+            return true;
+        }
+
+        private static bool TrySetColumnDefinitions(FrameworkElement element, object? value)
+        {
+            if (element is not System.Windows.Controls.Grid grid || value is not List<LengthValue> columns)
+                return false;
+
+            grid.ColumnDefinitions.Clear();
+            foreach (var cd in columns)
+            {
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = WpfValueMapper.ToWpfGridLength(cd) });
+            }
+            return true;
+        }
+
+        private static bool TryClearColumnDefinitions(FrameworkElement element)
+        {
+            if (element is not System.Windows.Controls.Grid grid)
+                return false;
+
+            grid.ColumnDefinitions.Clear();
             return true;
         }
 
