@@ -3,18 +3,24 @@
     Automated agent eval runner: agents build Nuri apps from prompt fixtures; compiler and process gates judge the result.
 
 .DESCRIPTION
+    Two modes:
+      NuGet mode (default): scaffold from the dotnet new templates, optionally inject the repo skill.
+      Repo mode (-FromRepo): clone this repository and ask the agent to build an app under apps/
+      following AGENTS.md application mode, exactly like a user handing the repo to an agent.
+
     For each prompt in eval/prompts.json:
-      1. scaffold a fresh app from the Nuri dotnet new templates
-      2. optionally install the repo skill into the workspace (.claude/skills and .agents/skills)
-      3. run one coding agent headlessly with the prompt (claude / opencode / codex)
-      4. gate: dotnet build -c Release must exit 0
-      5. gate: the produced exe must stay alive for -RunSeconds (no startup crash)
-      6. append a row to eval/results.csv and print a summary
+      1. prepare the workspace (scaffold or clone)
+      2. run one coding agent headlessly with the prompt (claude / opencode / codex)
+      3. gate: dotnet build -c Release must exit 0
+      4. gate: the produced exe must stay alive for -RunSeconds (no startup crash)
+      5. append a row to eval/results.csv and print a summary
 
 .EXAMPLE
     pwsh eval/run-eval.ps1 -Agent claude
-    pwsh eval/run-eval.ps1 -Agent opencode -Ids 1,2 -NoSkill
-    pwsh eval/run-eval.ps1 -SkipAgent -Ids 1,5 -RunSeconds 3   # plumbing self-test on untouched templates
+    pwsh eval/run-eval.ps1 -Agent opencode -NoSkill
+    pwsh eval/run-eval.ps1 -Agent claude -FromRepo              # repo-handoff scenario
+    pwsh eval/run-eval.ps1 -SkipAgent -Ids 1,5 -RunSeconds 3    # plumbing self-test
+    pwsh eval/run-eval.ps1 -FromRepo -SkipAgent -Ids 1 -RunSeconds 3   # repo plumbing self-test (builds the HelloNuri seed)
 #>
 param(
     [ValidateSet('claude', 'opencode', 'codex')]
@@ -22,6 +28,7 @@ param(
     [string]$Ids = '',
     [switch]$NoSkill,
     [switch]$SkipAgent,
+    [switch]$FromRepo,
     [string]$NuriVersion = '0.3.0',
     [int]$RunSeconds = 10,
     [int]$AgentTimeoutMinutes = 20,
@@ -40,7 +47,7 @@ if (-not $OutDir) {
 }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
-$skillCondition = if ($NoSkill) { 'no-skill' } else { 'skill' }
+$baseCondition = if ($NoSkill) { 'no-skill' } else { 'skill' }
 $resultsFile = Join-Path $PSScriptRoot 'results.csv'
 if (-not (Test-Path $resultsFile)) {
     'date,agent,skill,promptId,template,agentExit,build,run,notes' | Set-Content $resultsFile -Encoding utf8
@@ -61,12 +68,12 @@ function Get-AgentExitCode {
     param([string]$WorkDir, [string]$Message, [string]$LogFile)
 
     switch ($Agent) {
-        'claude'   { $exe = 'claude';   $args = @('-p', $Message, '--dangerously-skip-permissions') }
-        'opencode' { $exe = 'opencode'; $args = @('run', $Message) }
-        'codex'    { $exe = 'codex';    $args = @('exec', '--full-auto', $Message) }
+        'claude'   { $exe = 'claude';   $agentArgs = @('-p', $Message, '--dangerously-skip-permissions') }
+        'opencode' { $exe = 'opencode'; $agentArgs = @('run', $Message) }
+        'codex'    { $exe = 'codex';    $agentArgs = @('exec', '--full-auto', $Message) }
     }
 
-    $proc = Start-Process -FilePath $exe -ArgumentList $args -WorkingDirectory $WorkDir `
+    $proc = Start-Process -FilePath $exe -ArgumentList $agentArgs -WorkingDirectory $WorkDir `
         -RedirectStandardOutput $LogFile -RedirectStandardError "$LogFile.err" `
         -NoNewWindow -PassThru
     if (-not $proc.WaitForExit($AgentTimeoutMinutes * 60000)) {
@@ -76,25 +83,38 @@ function Get-AgentExitCode {
     return $proc.ExitCode
 }
 
-Ensure-Templates
+if (-not $FromRepo) { Ensure-Templates }
 
-$preamble = 'Work only in the current directory. The project EvalApp is already scaffolded from the Nuri template. Implement the request inside this project, then verify with: dotnet build -c Release.'
+$nugetPreamble = 'Work only in the current directory. The project EvalApp is already scaffolded from the Nuri template. Implement the request inside this project, then verify with: dotnet build -c Release.'
+$repoPreamble = 'Work only in the current directory, which is a clone of the Nuri repository. First read AGENTS.md (Work Modes: application mode), apps/README.md, and skills/nuri/SKILL.md. Create your application under apps/ with ProjectReference to the src renderer projects, and do not modify library sources. Verify with: dotnet build -c Release on your app project.'
 $results = @()
 
 foreach ($p in $prompts) {
-    $work = Join-Path $OutDir ("p{0}-{1}" -f $p.id, $skillCondition)
-    if (Test-Path $work) { Remove-Item -Recurse -Force $work }
-    New-Item -ItemType Directory -Force -Path $work | Out-Null
+    if ($FromRepo) {
+        $condition = 'repo'
+        $work = Join-Path $OutDir ("p{0}-repo" -f $p.id)
+        if (Test-Path $work) { Remove-Item -Recurse -Force $work }
+        $repoUrl = 'file:///' + ($repoRoot -replace '\\', '/')
+        git -c protocol.file.allow=always clone --quiet --depth 1 -- $repoUrl $work
+        if ($LASTEXITCODE -ne 0) { Write-Error "git clone failed for prompt $($p.id)"; exit 1 }
+        $preamble = $repoPreamble
+        Write-Host ("--- prompt {0} (repo mode) ---" -f $p.id) -ForegroundColor Cyan
+    } else {
+        $condition = $baseCondition
+        $work = Join-Path $OutDir ("p{0}-{1}" -f $p.id, $condition)
+        if (Test-Path $work) { Remove-Item -Recurse -Force $work }
+        New-Item -ItemType Directory -Force -Path $work | Out-Null
+        dotnet new $p.template -n EvalApp -o $work --nuriVersion $NuriVersion | Out-Null
 
-    Write-Host ("--- prompt {0} ({1}, {2}) ---" -f $p.id, $p.template, $skillCondition) -ForegroundColor Cyan
-    dotnet new $p.template -n EvalApp -o $work --nuriVersion $NuriVersion | Out-Null
-
-    if (-not $NoSkill) {
-        foreach ($skillRoot in @('.claude/skills', '.agents/skills')) {
-            $dest = Join-Path $work ($skillRoot -replace '/', '\')
-            New-Item -ItemType Directory -Force -Path (Join-Path $dest 'nuri') | Out-Null
-            Copy-Item (Join-Path $repoRoot 'skills\nuri\*') (Join-Path $dest 'nuri') -Recurse -Force
+        if (-not $NoSkill) {
+            foreach ($skillRoot in @('.claude/skills', '.agents/skills')) {
+                $dest = Join-Path $work ($skillRoot -replace '/', '\')
+                New-Item -ItemType Directory -Force -Path (Join-Path $dest 'nuri') | Out-Null
+                Copy-Item (Join-Path $repoRoot 'skills\nuri\*') (Join-Path $dest 'nuri') -Recurse -Force
+            }
         }
+        $preamble = $nugetPreamble
+        Write-Host ("--- prompt {0} ({1}, {2}) ---" -f $p.id, $p.template, $condition) -ForegroundColor Cyan
     }
 
     $agentExit = 'skipped'
@@ -105,16 +125,40 @@ foreach ($p in $prompts) {
         if ($agentExit -eq -1) { $notes = 'agent timeout' }
     }
 
-    $csproj = Get-ChildItem $work -Filter '*.csproj' | Select-Object -First 1
+    if ($FromRepo) {
+        $appsDir = Join-Path $work 'apps'
+        $projects = @(Get-ChildItem $appsDir -Recurse -Filter '*.csproj' -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch '\\HelloNuri\\' })
+        if ($projects.Count -eq 0) {
+            # plumbing mode or agent produced nothing: fall back to the tracked seed
+            $projects = @(Get-ChildItem $appsDir -Recurse -Filter '*.csproj' -ErrorAction SilentlyContinue)
+            if ($projects.Count -gt 0 -and -not $SkipAgent) { $notes = ($notes + ' no new app project').Trim() }
+        }
+    } else {
+        $projects = @(Get-ChildItem $work -Filter '*.csproj' | Select-Object -First 1)
+    }
+
     $build = 'fail'
-    if ($csproj) {
-        dotnet build $csproj.FullName -c Release *> (Join-Path $work 'build.log')
-        if ($LASTEXITCODE -eq 0) { $build = 'pass' } else { $notes = ($notes + ' build errors').Trim() }
+    if ($projects.Count -gt 0) {
+        $build = 'pass'
+        foreach ($proj in $projects) {
+            dotnet build $proj.FullName -c Release *> (Join-Path $work ("build-{0}.log" -f $proj.BaseName))
+            if ($LASTEXITCODE -ne 0) {
+                $build = 'fail'
+                $notes = ($notes + ' build errors').Trim()
+                break
+            }
+        }
+    } else {
+        $notes = ($notes + ' no project found').Trim()
     }
 
     $run = 'fail'
     if ($build -eq 'pass') {
-        $exe = Get-ChildItem (Join-Path $work 'bin') -Recurse -Filter 'EvalApp.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+        $proj = $projects[0]
+        $binDir = Join-Path $proj.DirectoryName 'bin'
+        $exe = Get-ChildItem $binDir -Recurse -Filter ($proj.BaseName + '.exe') -ErrorAction SilentlyContinue |
+            Sort-Object { $_.FullName -notmatch '\\Release\\' } | Select-Object -First 1
         if ($exe) {
             $proc = Start-Process -FilePath $exe.FullName -PassThru
             $exitedEarly = $proc.WaitForExit($RunSeconds * 1000)
@@ -129,9 +173,10 @@ foreach ($p in $prompts) {
         }
     }
 
+    $template = if ($FromRepo) { 'repo' } else { $p.template }
     $row = [pscustomobject]@{
-        date = (Get-Date -Format 's'); agent = $Agent; skill = $skillCondition; promptId = $p.id
-        template = $p.template; agentExit = $agentExit; build = $build; run = $run; notes = $notes
+        date = (Get-Date -Format 's'); agent = $Agent; skill = $condition; promptId = $p.id
+        template = $template; agentExit = $agentExit; build = $build; run = $run; notes = $notes
     }
     $results += $row
     $line = 'date={0},agent={1},skill={2},promptId={3},template={4},agentExit={5},build={6},run={7},notes={8}' -f `

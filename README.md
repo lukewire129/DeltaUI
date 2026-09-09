@@ -176,6 +176,8 @@ dotnet new nuri-component -n Todo   # component item inside an existing project
 
 Nuri UI is pure C# with no XAML, which makes it a natural target for coding agents. The repository ships an agent skill (`skills/nuri/`) covering renderer selection, component structure, hook rules, keyed reconciliation, design conventions, and runtime self-diagnosis.
 
+The zero-install path is handing the repository itself to a coding agent: clone it, then ask "build &lt;your app&gt; based on this repository". The agent enters application mode through `AGENTS.md`, auto-loads the bootstrap skill (`.claude/skills/`, `.agents/skills/`, `.opencode/skills/`), and follows [apps/README.md](apps/README.md) to create a project under `apps/` that references the `src/` projects directly, with no NuGet install required. `apps/HelloNuri` is the working seed.
+
 Install it into Claude Code through the bundled plugin marketplace:
 
 ```

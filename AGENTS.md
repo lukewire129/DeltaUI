@@ -4,6 +4,13 @@ These instructions apply to AI agents working in this repository, including Open
 
 This file defines how to work safely in Nuri. It is not an implementation inventory, changelog, or session handoff. Use `docs/README.md` as the map to durable project documentation and inspect the current source before making claims about implementation status.
 
+## Work Modes
+
+Decide which mode the task is in before reading further:
+
+- **Application mode**: the task asks you to build or change an application that uses Nuri (for example, "build a todo solution based on this repository"). Read `apps/README.md` and `skills/nuri/SKILL.md`, create the application under `apps/`, reference the `src/` renderer projects with `ProjectReference`, and do not modify library sources. The library maintenance rules below do not apply to this mode.
+- **Library mode**: the task changes Nuri itself (Core, renderers, diagnostics, docs, tooling). Continue with the required reading and rules below.
+
 ## Required Reading Before Work
 
 - Read `docs/README.md` to select the reference documents relevant to the change.

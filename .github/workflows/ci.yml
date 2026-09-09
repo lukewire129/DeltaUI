@@ -30,6 +30,9 @@ jobs:
       - name: Build solution
         run: dotnet build Nuri.sln -c Release
 
+      - name: Build apps/HelloNuri seed
+        run: dotnet build apps/HelloNuri -c Release
+
       - name: Core tests
         run: dotnet run --project tests/Nuri.Tests/Nuri.Tests.csproj -c Release --no-build
 

@@ -18,7 +18,9 @@ Read only the reference file for the chosen renderer, then follow its startup pa
 
 ## Step 2: Scaffold
 
-With the `Nuri.Templates` NuGet package installed (`dotnet new install Nuri.Templates`):
+Inside a Nuri repository clone, do not use NuGet: follow [apps/README.md](https://github.com/lukewire129/Nuri/blob/main/apps/README.md), create the project under `apps/`, and reference the `src/` renderer projects with `ProjectReference`. The seed app is `apps/HelloNuri`.
+
+Otherwise, with the `Nuri.Templates` NuGet package installed (`dotnet new install Nuri.Templates`):
 
 ```powershell
 dotnet new nuri.wpf -n MyApp

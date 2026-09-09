@@ -2,6 +2,18 @@
 
 Apply these conventions to every Nuri UI so generated apps look consistent. Do not invent arbitrary hex colors.
 
+## Color API Mapping
+
+| Target | Fluent API |
+|---|---|
+| Text color | `.FontColor("#hex")` |
+| Container/element background | `.Background("#hex")` |
+| Border color | `.Brush("#hex")` |
+| Border thickness | `.Thickness(1)` or `.Thickness(left, top, right, bottom)` |
+| Corner radius | `.CornerRadius(8)` (Div elements) |
+
+There is no `.Foreground(...)`, `.Color(...)`, or `.Border(...)` in the DSL; colors are plain hex strings, `ColorValue`, or `BrushValue`. `.Brush(...)` applies a default thickness when none is set.
+
 ## Color Palettes
 
 ### Dark theme
