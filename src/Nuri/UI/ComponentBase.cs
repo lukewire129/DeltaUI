@@ -316,9 +316,96 @@ namespace Nuri.UI
                 var hooks = GetOrCreateHooks(MemoStore, componentNode);
                 if (!hooks.TryGetValue(index, out var hook)
                     || hook is not MemoHookState<T> typedHook
-                    || DependenciesChanged(typedHook.Dependencies, dependencies))
+                    || typedHook.DependenciesChanged(dependencies))
                 {
                     typedHook = new MemoHookState<T>(factory(), CloneDependencies(dependencies) ?? Array.Empty<object?>());
+                    hooks[index] = typedHook;
+                }
+
+                RecordHookValue(Id, index, HookKind.Memo, typeof(T).Name, typedHook.Value);
+                _stateIndex++;
+                return typedHook.Value;
+            }
+        }
+
+        /// <summary>
+        /// Memoizes a computed value with a single dependency. Avoids <c>params object[]</c> allocation and value-type boxing on the deps-unchanged path.
+        /// </summary>
+        protected T useMemo<T, TDep1>(Func<T> factory, TDep1 d1)
+        {
+            if (factory == null)
+                throw new ArgumentNullException(nameof(factory));
+
+            _hasUsedHooks = true;
+            var componentNode = GetRuntimeNode();
+            var index = _stateIndex;
+
+            lock (HookSyncRoot)
+            {
+                var hooks = GetOrCreateHooks(MemoStore, componentNode);
+                if (!hooks.TryGetValue(index, out var hook)
+                    || hook is not MemoHookState<T> typedHook
+                    || typedHook.DependenciesChanged(d1))
+                {
+                    typedHook = new MemoHookState<T>(factory(), d1);
+                    hooks[index] = typedHook;
+                }
+
+                RecordHookValue(Id, index, HookKind.Memo, typeof(T).Name, typedHook.Value);
+                _stateIndex++;
+                return typedHook.Value;
+            }
+        }
+
+        /// <summary>
+        /// Memoizes a computed value with two dependencies. Avoids <c>params object[]</c> allocation and value-type boxing on the deps-unchanged path.
+        /// </summary>
+        protected T useMemo<T, TDep1, TDep2>(Func<T> factory, TDep1 d1, TDep2 d2)
+        {
+            if (factory == null)
+                throw new ArgumentNullException(nameof(factory));
+
+            _hasUsedHooks = true;
+            var componentNode = GetRuntimeNode();
+            var index = _stateIndex;
+
+            lock (HookSyncRoot)
+            {
+                var hooks = GetOrCreateHooks(MemoStore, componentNode);
+                if (!hooks.TryGetValue(index, out var hook)
+                    || hook is not MemoHookState<T> typedHook
+                    || typedHook.DependenciesChanged(d1, d2))
+                {
+                    typedHook = new MemoHookState<T>(factory(), d1, d2);
+                    hooks[index] = typedHook;
+                }
+
+                RecordHookValue(Id, index, HookKind.Memo, typeof(T).Name, typedHook.Value);
+                _stateIndex++;
+                return typedHook.Value;
+            }
+        }
+
+        /// <summary>
+        /// Memoizes a computed value with three dependencies. Avoids <c>params object[]</c> allocation and value-type boxing on the deps-unchanged path.
+        /// </summary>
+        protected T useMemo<T, TDep1, TDep2, TDep3>(Func<T> factory, TDep1 d1, TDep2 d2, TDep3 d3)
+        {
+            if (factory == null)
+                throw new ArgumentNullException(nameof(factory));
+
+            _hasUsedHooks = true;
+            var componentNode = GetRuntimeNode();
+            var index = _stateIndex;
+
+            lock (HookSyncRoot)
+            {
+                var hooks = GetOrCreateHooks(MemoStore, componentNode);
+                if (!hooks.TryGetValue(index, out var hook)
+                    || hook is not MemoHookState<T> typedHook
+                    || typedHook.DependenciesChanged(d1, d2, d3))
+                {
+                    typedHook = new MemoHookState<T>(factory(), d1, d2, d3);
                     hooks[index] = typedHook;
                 }
 
@@ -730,15 +817,77 @@ namespace Nuri.UI
 
         private sealed class MemoHookState<T> : MemoHookState
         {
+            private readonly byte _arity;
+            private readonly object? _d1;
+            private readonly object? _d2;
+            private readonly object? _d3;
+
             public MemoHookState(T value, object?[] dependencies)
             {
                 Value = value;
                 Dependencies = dependencies;
+                _arity = 0;
+            }
+
+            public MemoHookState(T value, object? d1)
+            {
+                Value = value;
+                _arity = 1;
+                _d1 = d1;
+            }
+
+            public MemoHookState(T value, object? d1, object? d2)
+            {
+                Value = value;
+                _arity = 2;
+                _d1 = d1;
+                _d2 = d2;
+            }
+
+            public MemoHookState(T value, object? d1, object? d2, object? d3)
+            {
+                Value = value;
+                _arity = 3;
+                _d1 = d1;
+                _d2 = d2;
+                _d3 = d3;
             }
 
             public T Value { get; }
 
-            public object?[] Dependencies { get; }
+            public object?[]? Dependencies { get; }
+
+            public bool DependenciesChanged(object?[]? current)
+            {
+                if (_arity == 0)
+                    return ComponentBase<TElement, TAnimation>.DependenciesChanged(Dependencies, current);
+
+                if (current == null)
+                    return true;
+
+                if (_arity == 1)
+                    return current.Length != 1 || !Equals(_d1, current[0]);
+
+                if (_arity == 2)
+                    return current.Length != 2 || !Equals(_d1, current[0]) || !Equals(_d2, current[1]);
+
+                return current.Length != 3 || !Equals(_d1, current[0]) || !Equals(_d2, current[1]) || !Equals(_d3, current[2]);
+            }
+
+            public bool DependenciesChanged<TDep1>(TDep1 d1)
+            {
+                return !Equals(_d1, d1);
+            }
+
+            public bool DependenciesChanged<TDep1, TDep2>(TDep1 d1, TDep2 d2)
+            {
+                return !Equals(_d1, d1) || !Equals(_d2, d2);
+            }
+
+            public bool DependenciesChanged<TDep1, TDep2, TDep3>(TDep1 d1, TDep2 d2, TDep3 d3)
+            {
+                return !Equals(_d1, d1) || !Equals(_d2, d2) || !Equals(_d3, d3);
+            }
         }
 
         private sealed class EffectHookState

@@ -35,6 +35,9 @@ internal static class Program
         UseRefPreservesReferenceAcrossRenders();
         UseLatestTracksTheCurrentValue();
         UseMemoCachesUntilDependenciesChange();
+        UseMemoTypedOverload1DepCachesUntilDependencyChanges();
+        UseMemoTypedOverload2DepsCachesUntilDependencyChanges();
+        UseMemoTypedOverload3DepsCachesUntilDependencyChanges();
         UseEffectRunsAfterRenderAndCleansUpOnDependencyChange();
         KeyedComponentsKeepDistinctHookLifetimesAtTheSamePosition();
         RuntimeAncestryCleansAndCoalescesKeyedSubtrees();
@@ -452,6 +455,54 @@ internal static class Program
         var thirdValue = component.UseMemoValue("beta");
         AssertEqual(2, component.MemoFactoryCallCount, "useMemo should recompute when dependencies change.");
         AssertNotEqual(secondValue, thirdValue, "useMemo should return a new value after dependency changes.");
+    }
+
+    private static void UseMemoTypedOverload1DepCachesUntilDependencyChanges()
+    {
+        var component = new HookProbe { Id = "hook-memo-typed1" };
+
+        var firstValue = component.UseMemoValue1Dep("alpha");
+        component.ResetStateIndexForRender();
+        var secondValue = component.UseMemoValue1Dep("alpha");
+        AssertEqual(1, component.MemoFactoryCallCount, "Typed useMemo (1 dep) should cache within the same dependency set.");
+        AssertEqual(firstValue, secondValue, "Typed useMemo (1 dep) should return the cached value when dependencies do not change.");
+
+        component.ResetStateIndexForRender();
+        var thirdValue = component.UseMemoValue1Dep("beta");
+        AssertEqual(2, component.MemoFactoryCallCount, "Typed useMemo (1 dep) should recompute when dependencies change.");
+        AssertNotEqual(secondValue, thirdValue, "Typed useMemo (1 dep) should return a new value after dependency changes.");
+    }
+
+    private static void UseMemoTypedOverload2DepsCachesUntilDependencyChanges()
+    {
+        var component = new HookProbe { Id = "hook-memo-typed2" };
+
+        var firstValue = component.UseMemoValue2Deps("a", "1");
+        component.ResetStateIndexForRender();
+        var secondValue = component.UseMemoValue2Deps("a", "1");
+        AssertEqual(1, component.MemoFactoryCallCount, "Typed useMemo (2 deps) should cache within the same dependency set.");
+        AssertEqual(firstValue, secondValue, "Typed useMemo (2 deps) should return the cached value when dependencies do not change.");
+
+        component.ResetStateIndexForRender();
+        var thirdValue = component.UseMemoValue2Deps("a", "2");
+        AssertEqual(2, component.MemoFactoryCallCount, "Typed useMemo (2 deps) should recompute when any dependency changes.");
+        AssertNotEqual(secondValue, thirdValue, "Typed useMemo (2 deps) should return a new value after dependency changes.");
+    }
+
+    private static void UseMemoTypedOverload3DepsCachesUntilDependencyChanges()
+    {
+        var component = new HookProbe { Id = "hook-memo-typed3" };
+
+        var firstValue = component.UseMemoValue3Deps("a", "b", "1");
+        component.ResetStateIndexForRender();
+        var secondValue = component.UseMemoValue3Deps("a", "b", "1");
+        AssertEqual(1, component.MemoFactoryCallCount, "Typed useMemo (3 deps) should cache within the same dependency set.");
+        AssertEqual(firstValue, secondValue, "Typed useMemo (3 deps) should return the cached value when dependencies do not change.");
+
+        component.ResetStateIndexForRender();
+        var thirdValue = component.UseMemoValue3Deps("a", "b", "2");
+        AssertEqual(2, component.MemoFactoryCallCount, "Typed useMemo (3 deps) should recompute when any dependency changes.");
+        AssertNotEqual(secondValue, thirdValue, "Typed useMemo (3 deps) should return a new value after dependency changes.");
     }
 
     private static void UseEffectRunsAfterRenderAndCleansUpOnDependencyChange()
@@ -1588,6 +1639,33 @@ styles:
                 MemoFactoryCallCount++;
                 return value + ":" + MemoFactoryCallCount;
             }, value);
+        }
+
+        public string UseMemoValue1Dep(string value)
+        {
+            return useMemo<string, string>(() =>
+            {
+                MemoFactoryCallCount++;
+                return value + ":" + MemoFactoryCallCount;
+            }, value);
+        }
+
+        public string UseMemoValue2Deps(string a, string b)
+        {
+            return useMemo<string, string, string>(() =>
+            {
+                MemoFactoryCallCount++;
+                return a + b + ":" + MemoFactoryCallCount;
+            }, a, b);
+        }
+
+        public string UseMemoValue3Deps(string a, string b, string c)
+        {
+            return useMemo<string, string, string, string>(() =>
+            {
+                MemoFactoryCallCount++;
+                return a + b + c + ":" + MemoFactoryCallCount;
+            }, a, b, c);
         }
 
         public void RegisterEffect(string value)

@@ -48,6 +48,16 @@ var visibleItems = useMemo(
 
 Use it for expensive, stable derived values. Do not use it to hide a state ownership problem.
 
+#### Typed overloads (1–3 dependencies)
+
+For better performance, use the typed overloads that avoid `params object[]` allocation and value-type boxing on the deps-unchanged path:
+
+```csharp
+var result = useMemo(() => Compute(a), a);           // 1 dependency
+var result = useMemo(() => Compute(a, b), a, b);     // 2 dependencies
+var result = useMemo(() => Compute(a, b, c), a, b, c); // 3 dependencies
+```
+
 ## Effects and External State
 
 ### `useEffect(effect, dependencies)`
