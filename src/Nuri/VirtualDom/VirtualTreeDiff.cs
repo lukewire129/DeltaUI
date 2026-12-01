@@ -115,7 +115,11 @@ namespace Nuri.VirtualDom
                 changes,
                 !newSource.HasSameTemplate(oldSource)
                     || newSource.ItemExtent != oldSource.ItemExtent
-                    || newSource.MeasuresItemExtent != oldSource.MeasuresItemExtent);
+                    || newSource.MeasuresItemExtent != oldSource.MeasuresItemExtent
+                    || newSource.BufferBefore != oldSource.BufferBefore
+                    || newSource.BufferAfter != oldSource.BufferAfter
+                    || newSource.BufferBeforePixels != oldSource.BufferBeforePixels
+                    || newSource.BufferAfterPixels != oldSource.BufferAfterPixels);
         }
 
         private static void DiffEvents(VirtualEntry oldEntry, VirtualEntry newEntry, List<PatchOperation> operations)
@@ -279,7 +283,11 @@ namespace Nuri.VirtualDom
                 .Where(child => newKeys.Contains(child.Key!))
                 .Select(child => child.Id), StringComparer.Ordinal);
 
+            var addedChildren = new List<(VirtualEntry Child, int NewIndex)>();
+            var retainedChildren = new List<(VirtualEntry OldChild, int OldIndex, int NewIndex)>(newEntry.Children.Count);
             var hasReorder = false;
+            var lastOldIndex = -1;
+
             for (var newIndex = 0; newIndex < newEntry.Children.Count; newIndex++)
             {
                 var newChild = newEntry.Children[newIndex];
@@ -289,32 +297,64 @@ namespace Nuri.VirtualDom
                     var childId = CreateKeyedChildId(oldEntry.Id, newChild.Key!, retainedIds);
                     newChild.RewriteIdentity(childId, oldEntry.Id);
                     retainedIds.Add(childId);
-                    operations.Add(new AddChildPatch(newEntry, newChild, newIndex));
+                    addedChildren.Add((newChild, newIndex));
                     continue;
                 }
 
                 newChild.RewriteIdentity(oldMatch.Entry.Id, oldMatch.Entry.ParentId);
                 DiffInto(oldMatch.Entry, newChild, operations);
-                hasReorder |= oldMatch.Index != newIndex;
+                retainedChildren.Add((oldMatch.Entry, oldMatch.Index, newIndex));
+                if (oldMatch.Index < lastOldIndex)
+                    hasReorder = true;
+                else
+                    lastOldIndex = oldMatch.Index;
             }
 
-            if (!hasReorder)
-                return;
-
-            var retainedChildren = new List<(VirtualEntry OldChild, int OldIndex, int NewIndex)>(newEntry.Children.Count);
-            for (var newIndex = 0; newIndex < newEntry.Children.Count; newIndex++)
+            if (hasReorder && retainedChildren.Count > 1)
             {
-                var newChild = newEntry.Children[newIndex];
-                if (oldByKey.TryGetValue(newChild.Key!, out var oldMatch))
-                    retainedChildren.Add((oldMatch.Entry, oldMatch.Index, newIndex));
+                var stablePositions = FindStablePositions(retainedChildren);
+                var currentOrder = new List<VirtualEntry>(retainedChildren.Count);
+                for (var oldIndex = 0; oldIndex < oldEntry.Children.Count; oldIndex++)
+                {
+                    var oldChild = oldEntry.Children[oldIndex];
+                    if (newKeys.Contains(oldChild.Key!))
+                        currentOrder.Add(oldChild);
+                }
+
+                for (var i = 0; i < retainedChildren.Count; i++)
+                {
+                    if (stablePositions[i])
+                        continue;
+
+                    var child = retainedChildren[i].OldChild;
+                    var currentIndex = currentOrder.IndexOf(child);
+                    if (currentIndex < 0)
+                        continue;
+
+                    int targetIndex;
+                    if (i == 0)
+                    {
+                        targetIndex = 0;
+                    }
+                    else
+                    {
+                        var prevIndex = currentOrder.IndexOf(retainedChildren[i - 1].OldChild);
+                        targetIndex = currentIndex < prevIndex ? prevIndex : prevIndex + 1;
+                    }
+
+                    if (currentIndex != targetIndex)
+                    {
+                        currentOrder.RemoveAt(currentIndex);
+                        currentOrder.Insert(targetIndex, child);
+                        operations.Add(new MoveChildPatch(newEntry, child, currentIndex, targetIndex));
+                    }
+                }
             }
 
-            var stablePositions = FindStablePositions(retainedChildren);
-            for (var i = 0; i < retainedChildren.Count; i++)
+            for (var i = 0; i < addedChildren.Count; i++)
             {
-                var retainedChild = retainedChildren[i];
-                if (!stablePositions[i] && retainedChild.OldIndex != retainedChild.NewIndex)
-                    operations.Add(new MoveChildPatch(newEntry, retainedChild.OldChild, retainedChild.OldIndex, retainedChild.NewIndex));
+                var added = addedChildren[i];
+                operations.Add(new AddChildPatch(newEntry, added.Child, added.NewIndex));
             }
         }
 

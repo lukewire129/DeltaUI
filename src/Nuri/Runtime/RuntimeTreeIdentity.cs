@@ -7,6 +7,7 @@ namespace Nuri.Runtime
     {
         private static readonly object SyncRoot = new object();
         private static readonly Dictionary<string, RuntimeTreeNode> Nodes = new Dictionary<string, RuntimeTreeNode>(StringComparer.Ordinal);
+        private static long _nextRegistrationToken;
 
         internal static int RegisteredNodeCount
         {
@@ -18,22 +19,39 @@ namespace Nuri.Runtime
         }
 
         public static RuntimeTreeNode Register(string id, string? parentId)
+            => Register(id, parentId, out _);
+
+        public static RuntimeTreeNode Register(string id, string? parentId, out long registrationToken)
         {
             if (string.IsNullOrWhiteSpace(id))
                 throw new ArgumentException("Runtime node id must not be empty.", nameof(id));
 
             lock (SyncRoot)
             {
+                registrationToken = ++_nextRegistrationToken;
                 if (Nodes.TryGetValue(id, out var existing))
                 {
                     existing.ParentId = parentId;
+                    existing.RegistrationToken = registrationToken;
                     return existing;
                 }
 
-                var node = new RuntimeTreeNode(id, parentId);
+                var node = new RuntimeTreeNode(id, parentId, registrationToken);
                 Nodes[id] = node;
                 return node;
             }
+        }
+
+        public static bool TryGetNode(string id, out RuntimeTreeNode node)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                node = null!;
+                return false;
+            }
+
+            lock (SyncRoot)
+                return Nodes.TryGetValue(id, out node!);
         }
 
         public static RuntimeTreeNode GetNode(string id)
@@ -42,7 +60,7 @@ namespace Nuri.Runtime
             {
                 if (!Nodes.TryGetValue(id, out var node))
                 {
-                    node = new RuntimeTreeNode(id, null);
+                    node = new RuntimeTreeNode(id, null, ++_nextRegistrationToken);
                     Nodes[id] = node;
                 }
 
@@ -67,6 +85,18 @@ namespace Nuri.Runtime
             lock (SyncRoot)
             {
                 Nodes.Remove(id);
+            }
+        }
+
+        public static void UnregisterIfToken(string id, long expectedToken)
+        {
+            if (string.IsNullOrWhiteSpace(id) || expectedToken == 0)
+                return;
+
+            lock (SyncRoot)
+            {
+                if (Nodes.TryGetValue(id, out var existing) && existing.RegistrationToken == expectedToken)
+                    Nodes.Remove(id);
             }
         }
 
@@ -170,14 +200,16 @@ namespace Nuri.Runtime
 
         internal sealed class RuntimeTreeNode
         {
-            public RuntimeTreeNode(string id, string? parentId)
+            public RuntimeTreeNode(string id, string? parentId, long registrationToken = 0)
             {
                 Id = id;
                 ParentId = parentId;
+                RegistrationToken = registrationToken;
             }
 
             public string Id { get; }
             public string? ParentId { get; set; }
+            public long RegistrationToken { get; set; }
         }
     }
 }

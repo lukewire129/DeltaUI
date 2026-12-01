@@ -32,7 +32,7 @@ namespace Nuri.Runtime
 
         public void Set(T next)
         {
-            IStoreSubscription<T>[] subscriptions;
+            List<Action>? invalidators = null;
 
             lock (_syncRoot)
             {
@@ -40,21 +40,30 @@ namespace Nuri.Runtime
                     return;
 
                 _value = next;
-                subscriptions = new IStoreSubscription<T>[_subscriptions.Count];
-                _subscriptions.Values.CopyTo(subscriptions, 0);
+                if (_subscriptions.Count > 0)
+                {
+                    var invalidatedComponentIds = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var subscription in _subscriptions.Values)
+                    {
+                        if (!subscription.ShouldInvalidate(next))
+                            continue;
+
+                        if (invalidatedComponentIds.Add(subscription.ComponentId))
+                        {
+                            invalidators ??= new List<Action>();
+                            invalidators.Add(subscription.Invalidate);
+                        }
+                    }
+                }
             }
 
             if (NuriDiagnostics.IsEnabled)
                 NuriDiagnostics.RecordStoreSet(EnsureDiagnosticsStoreRegistered(next), DiagnosticsValueFormatter.Summary(next));
 
-            var invalidatedComponentIds = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var subscription in subscriptions)
+            if (invalidators != null)
             {
-                if (!subscription.ShouldInvalidate(next))
-                    continue;
-
-                if (invalidatedComponentIds.Add(subscription.ComponentId))
-                    subscription.Invalidate();
+                foreach (var invalidate in invalidators)
+                    invalidate();
             }
         }
 
@@ -62,7 +71,8 @@ namespace Nuri.Runtime
             string componentId,
             int hookIndex,
             Func<T, TResult> selector,
-            Action invalidate)
+            Action invalidate,
+            out TResult selectedValue)
         {
             if (string.IsNullOrWhiteSpace(componentId))
                 throw new ArgumentException("Component id is required.", nameof(componentId));
@@ -76,7 +86,7 @@ namespace Nuri.Runtime
             lock (_syncRoot)
             {
                 var key = new StoreSubscriptionKey(componentId, hookIndex);
-                var selectedValue = selector(_value);
+                selectedValue = selector(_value);
                 var storeId = EnsureDiagnosticsStoreRegistered(_value);
 
                 if (_subscriptions.TryGetValue(key, out var existing)

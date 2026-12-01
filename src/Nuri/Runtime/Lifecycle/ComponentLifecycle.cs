@@ -21,6 +21,11 @@ namespace Nuri.Runtime.Lifecycle
             Component.FlushPendingEffects();
         }
 
+        public static void FlushPendingEffects(string? rootComponentId)
+        {
+            Component.FlushPendingEffects(rootComponentId);
+        }
+
         public static void DisposeSubtree(string rootComponentId)
         {
             Component.DisposeHookState(rootComponentId);

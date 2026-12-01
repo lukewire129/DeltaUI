@@ -8,6 +8,7 @@ namespace Nuri.UI
     public class Element<TElement, TAnimation> : IElement<TElement, TAnimation>
     {
         private string? _registeredRuntimeId;
+        private long _registrationToken;
         public string ParentId { get; set; } = "0";
 
         public string Id { get; set; } = "0";
@@ -53,8 +54,8 @@ namespace Nuri.UI
             ParentId = parentId;
             Id = $"{parentId}_{myId}";
             if (_registeredRuntimeId != null && !string.Equals(_registeredRuntimeId, Id, StringComparison.Ordinal))
-                RuntimeTreeIdentity.Unregister(_registeredRuntimeId);
-            RuntimeTreeIdentity.Register(Id, parentId);
+                RuntimeTreeIdentity.UnregisterIfToken(_registeredRuntimeId, _registrationToken);
+            RuntimeTreeIdentity.Register(Id, parentId, out _registrationToken);
             _registeredRuntimeId = Id;
         }
 

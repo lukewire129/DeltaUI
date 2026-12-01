@@ -74,6 +74,7 @@ internal static class Program
         VirtualizedItemsUseSafeDuplicateIdentities();
         VirtualizedItemsRejectComponentTemplatesLazily();
         YamlStylesResolveTokensOverridesAndFallbacks();
+        CoreStabilizationTests.RunAll();
         Console.WriteLine("Nuri.Tests passed.");
     }
 

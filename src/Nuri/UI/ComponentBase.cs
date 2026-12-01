@@ -17,6 +17,7 @@ namespace Nuri.UI
         private int _stateIndex;
         private bool _hasUsedHooks;
         private string? _registeredRuntimeId;
+        private long _registrationToken;
         private RuntimeTreeIdentity.RuntimeTreeNode? _runtimeNode;
 
         public string ParentId { get; set; } = "0";
@@ -78,8 +79,8 @@ namespace Nuri.UI
         private void RegisterRuntimeIdentity(string parentId)
         {
             if (_registeredRuntimeId != null && !string.Equals(_registeredRuntimeId, Id, StringComparison.Ordinal))
-                RuntimeTreeIdentity.Unregister(_registeredRuntimeId);
-            _runtimeNode = RuntimeTreeIdentity.Register(Id, parentId);
+                RuntimeTreeIdentity.UnregisterIfToken(_registeredRuntimeId, _registrationToken);
+            _runtimeNode = RuntimeTreeIdentity.Register(Id, parentId, out _registrationToken);
             _registeredRuntimeId = Id;
         }
 
@@ -143,30 +144,21 @@ namespace Nuri.UI
             var componentId = Id;
             var componentNode = GetRuntimeNode();
             var index = _stateIndex;
-            var stateEntries = StateStore.GetOrCreateComponentStateEntries(componentNode);
-            StateHookState<T> hook;
-            if (!stateEntries.TryGetValue(index, out var entry))
+            var hook = StateStore.GetOrCreateSlot(componentNode, index, entry =>
             {
-                hook = new StateHookState<T>(initialValue, this, componentId, componentNode);
-                stateEntries[index] = hook;
-            }
-            else if (entry is StateHookState<T> typedHook)
-            {
-                hook = typedHook;
-                hook.UpdateOwner(this, componentId);
-            }
-            else if (entry is T typedState)
-            {
-                hook = new StateHookState<T>(typedState, this, componentId, componentNode);
-                stateEntries[index] = hook;
-            }
-            else
-                throw new InvalidOperationException($"Cannot change state type at index {index} from {entry?.GetType()} to {typeof(T)}.");
+                if (entry == null)
+                    return new StateHookState<T>(initialValue, this, componentId, componentNode);
+                if (entry is T typedState)
+                    return new StateHookState<T>(typedState, this, componentId, componentNode);
+                throw new InvalidOperationException($"Cannot change state type at index {index} from {entry.GetType()} to {typeof(T)}.");
+            });
+            hook.UpdateOwner(this, componentId);
 
-            RecordHookValue(componentId, index, HookKind.State, typeof(T).Name, hook.Value);
+            var currentValue = hook.CurrentValue;
+            RecordHookValue(componentId, index, HookKind.State, typeof(T).Name, currentValue);
 
             _stateIndex++;
-            return (hook.Value, hook.Setter);
+            return (currentValue, hook.Setter);
         }
 
         /// <summary>
@@ -194,12 +186,9 @@ namespace Nuri.UI
                 if (!RuntimeTreeIdentity.IsRegistered(componentNode))
                     return;
 
-                var currentState = StateStore.GetOrCreateState(componentNode, index, initialState);
-                var newState = reducer(currentState, action);
-                if (EqualityComparer<TState>.Default.Equals(currentState, newState))
+                if (!StateStore.TryTransformState(componentNode, index, initialState, current => reducer(current, action)))
                     return;
 
-                StateStore.UpdateState(componentNode, index, newState);
                 if (!RuntimeTreeIdentity.IsRegistered(componentNode))
                     return;
 
@@ -273,21 +262,27 @@ namespace Nuri.UI
             var componentId = Id;
             var componentNode = GetRuntimeNode();
             var index = _stateIndex;
-            var selectedValue = selector(store.Value);
+            TResult selectedValue;
+
+            Action invalidate = () =>
+            {
+                if (!RuntimeTreeIdentity.IsRegistered(componentNode))
+                    return;
+
+                Id = componentId;
+                OnStateChanged();
+            };
 
             lock (HookSyncRoot)
             {
                 var hooks = GetOrCreateHooks(StoreHookStore, componentNode);
-                if (!hooks.TryGetValue(index, out var subscription)
-                    || !ReferenceEquals(subscription.Store, store))
+                if (hooks.TryGetValue(index, out var subscription)
+                    && !ReferenceEquals(subscription.Store, store))
                 {
-                    subscription?.Dispose();
-                    hooks[index] = store.SubscribeComponent(componentId, index, selector, OnStateChanged);
+                    subscription.Dispose();
                 }
-                else
-                {
-                    hooks[index] = store.SubscribeComponent(componentId, index, selector, OnStateChanged);
-                }
+
+                hooks[index] = store.SubscribeComponent(componentId, index, selector, invalidate, out selectedValue);
             }
 
             RecordHookValue(componentId, index, HookKind.Store, typeof(TResult).Name, selectedValue);
@@ -518,20 +513,44 @@ namespace Nuri.UI
                 TrimHookStateForComponent(GetRuntimeNode(), Id, _stateIndex);
         }
 
-        protected static void FlushPendingEffectsForRender()
+        protected static void FlushPendingEffectsForRender(string? rootComponentId = null)
         {
             List<(RuntimeTreeIdentity.RuntimeTreeNode component, int index)> pending;
 
             lock (HookSyncRoot)
             {
                 pending = new List<(RuntimeTreeIdentity.RuntimeTreeNode component, int index)>();
-                foreach (var component in PendingEffects)
+                if (string.IsNullOrWhiteSpace(rootComponentId))
                 {
-                    foreach (var index in component.Value)
-                        pending.Add((component.Key, index));
-                }
+                    foreach (var component in PendingEffects)
+                    {
+                        foreach (var index in component.Value)
+                            pending.Add((component.Key, index));
+                    }
 
-                PendingEffects.Clear();
+                    PendingEffects.Clear();
+                }
+                else
+                {
+                    List<RuntimeTreeIdentity.RuntimeTreeNode>? drainedNodes = null;
+                    foreach (var component in PendingEffects)
+                    {
+                        if (!RuntimeTreeIdentity.IsDescendantOrSelf(component.Key.Id, rootComponentId!))
+                            continue;
+
+                        foreach (var index in component.Value)
+                            pending.Add((component.Key, index));
+
+                        drainedNodes ??= new List<RuntimeTreeIdentity.RuntimeTreeNode>();
+                        drainedNodes.Add(component.Key);
+                    }
+
+                    if (drainedNodes != null)
+                    {
+                        foreach (var node in drainedNodes)
+                            PendingEffects.Remove(node);
+                    }
+                }
             }
 
             foreach (var (component, index) in pending)
@@ -553,12 +572,18 @@ namespace Nuri.UI
                 cleanup?.Invoke();
                 var nextCleanup = effectFactory();
 
+                var unmountedDuringEffect = false;
                 lock (HookSyncRoot)
                 {
                     if (EffectStore.TryGetValue(component, out var hooks)
                         && hooks.TryGetValue(index, out var hook))
                         hook.Cleanup = nextCleanup;
+                    else
+                        unmountedDuringEffect = true;
                 }
+
+                if (unmountedDuringEffect)
+                    nextCleanup?.Invoke();
             }
         }
 
@@ -576,7 +601,9 @@ namespace Nuri.UI
                 var componentNodes = new HashSet<RuntimeTreeIdentity.RuntimeTreeNode>(EffectStore.Keys);
                 componentNodes.UnionWith(MemoStore.Keys);
                 componentNodes.UnionWith(StoreHookStore.Keys);
-                componentNodes.Add(RuntimeTreeIdentity.GetNode(rootComponentId));
+                StateStore.CopyComponentNodesTo(componentNodes);
+                if (RuntimeTreeIdentity.TryGetNode(rootComponentId, out var rootNode))
+                    componentNodes.Add(rootNode);
 
                 foreach (var componentNode in componentNodes)
                 {
@@ -765,6 +792,7 @@ namespace Nuri.UI
 
         private sealed class StateHookState<T> : StateStore.StateSlot<T>
         {
+            private readonly object _syncRoot = new object();
             private ComponentBase<TElement, TAnimation> _owner;
             private string _componentId;
 
@@ -784,12 +812,24 @@ namespace Nuri.UI
 
             public Action<Func<T, T>> Setter { get; }
 
+            public T CurrentValue
+            {
+                get
+                {
+                    lock (_syncRoot)
+                        return Value;
+                }
+            }
+
             public void UpdateOwner(ComponentBase<TElement, TAnimation> owner, string componentId)
             {
-                if (!ReferenceEquals(_owner, owner))
-                    _owner = owner;
-                if (!ReferenceEquals(_componentId, componentId))
-                    _componentId = componentId;
+                lock (_syncRoot)
+                {
+                    if (!ReferenceEquals(_owner, owner))
+                        _owner = owner;
+                    if (!ReferenceEquals(_componentId, componentId))
+                        _componentId = componentId;
+                }
             }
 
             private void SetState(Func<T, T> update)
@@ -797,17 +837,25 @@ namespace Nuri.UI
                 if (!RuntimeTreeIdentity.IsRegistered(_componentNode))
                     return;
 
-                var currentState = Value;
-                var newValue = update(currentState);
-                if (EqualityComparer<T>.Default.Equals(currentState, newValue))
-                    return;
+                ComponentBase<TElement, TAnimation> owner;
+                string componentId;
+                lock (_syncRoot)
+                {
+                    var currentState = Value;
+                    var newValue = update(currentState);
+                    if (EqualityComparer<T>.Default.Equals(currentState, newValue))
+                        return;
 
-                Value = newValue;
+                    Value = newValue;
+                    owner = _owner;
+                    componentId = _componentId;
+                }
+
                 if (!RuntimeTreeIdentity.IsRegistered(_componentNode))
                     return;
 
-                _owner.Id = _componentId;
-                _owner.OnStateChanged();
+                owner.Id = componentId;
+                owner.OnStateChanged();
             }
         }
 
@@ -876,17 +924,17 @@ namespace Nuri.UI
 
             public bool DependenciesChanged<TDep1>(TDep1 d1)
             {
-                return !Equals(_d1, d1);
+                return _arity != 1 || !Equals(_d1, d1);
             }
 
             public bool DependenciesChanged<TDep1, TDep2>(TDep1 d1, TDep2 d2)
             {
-                return !Equals(_d1, d1) || !Equals(_d2, d2);
+                return _arity != 2 || !Equals(_d1, d1) || !Equals(_d2, d2);
             }
 
             public bool DependenciesChanged<TDep1, TDep2, TDep3>(TDep1 d1, TDep2 d2, TDep3 d3)
             {
-                return !Equals(_d1, d1) || !Equals(_d2, d2) || !Equals(_d3, d3);
+                return _arity != 3 || !Equals(_d1, d1) || !Equals(_d2, d2) || !Equals(_d3, d3);
             }
         }
 

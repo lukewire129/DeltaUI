@@ -28,6 +28,11 @@ namespace Nuri.UI.Dsl
             FlushPendingEffectsForRender();
         }
 
+        public static void FlushPendingEffects(string? rootComponentId)
+        {
+            FlushPendingEffectsForRender(rootComponentId);
+        }
+
         public static void DisposeHookState(string rootComponentId)
         {
             DisposeHookStateForSubtree(rootComponentId);
